@@ -1,0 +1,76 @@
+// server.js - Node + Express + Socket.io backend
+const express = require("express");
+const http = require("http");
+const cors = require("cors");
+const { Server } = require("socket.io");
+
+const app = express();
+app.use(cors());
+app.get("/", (req, res) => res.send("Socket.io chat server running"));
+
+const server = http.createServer(app);
+
+const io = new Server(server, {
+  cors: {
+    origin: ["http://localhost:3000"], // allow React dev server
+    methods: ["GET", "POST"],
+  },
+});
+
+// Keep an in-memory list of connected users (optional)
+const connectedUsers = new Map();
+
+// Socket.io events
+io.on("connection", (socket) => {
+  console.log(`Client connected: ${socket.id}`);
+
+  // When a user joins, they emit "join" with { name }
+  socket.on("join", (payload) => {
+    const name = payload?.name || "Anonymous";
+    connectedUsers.set(socket.id, name);
+
+    // Notify the socket itself (ack)
+    socket.emit("joined", { id: socket.id, name });
+
+    // Broadcast to others that a user joined
+    socket.broadcast.emit("systemMessage", {
+      text: `${name} has joined the chat.`,
+      time: Date.now(),
+    });
+
+    // Optionally send updated user list
+    io.emit("users", Array.from(connectedUsers.values()));
+  });
+
+  // Receive chat messages from clients and broadcast to everyone
+  socket.on("sendMessage", (msg) => {
+    // msg should be { name, text }
+    const payload = {
+      id: Date.now() + "-" + Math.random().toString(36).slice(2, 9),
+      name: msg.name || connectedUsers.get(socket.id) || "Anonymous",
+      text: msg.text,
+      time: Date.now(),
+    };
+    io.emit("receiveMessage", payload);
+  });
+
+  // Handle disconnect
+  socket.on("disconnect", () => {
+    const name = connectedUsers.get(socket.id) || "Someone";
+    connectedUsers.delete(socket.id);
+
+    // Broadcast that user left
+    socket.broadcast.emit("systemMessage", {
+      text: `${name} has left the chat.`,
+      time: Date.now(),
+    });
+
+    // Update user list
+    io.emit("users", Array.from(connectedUsers.values()));
+    console.log(`Client disconnected: ${socket.id}`);
+  });
+});
+
+// Start server
+const PORT = process.env.PORT || 5000;
+server.listen(PORT, () => console.log(`Socket server listening on ${PORT}`));
