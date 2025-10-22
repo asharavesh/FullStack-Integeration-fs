@@ -1,0 +1,96 @@
+// ========================== index.js ==========================
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { Provider } from "react-redux";
+import App from "./App";
+import store from "./app/store";
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(
+  <Provider store={store}>
+    <App />
+  </Provider>
+);
+
+// ========================== app/store.js ==========================
+import { configureStore } from "@reduxjs/toolkit";
+import cartReducer from "../features/cart/cartSlice";
+
+const store = configureStore({
+  reducer: {
+    cart: cartReducer,
+  },
+});
+
+export default store;
+
+// ========================== features/cart/cartSlice.js ==========================
+import { createSlice } from "@reduxjs/toolkit";
+
+const initialState = {
+  cartItems: [],
+};
+
+const cartSlice = createSlice({
+  name: "cart",
+  initialState,
+  reducers: {
+    addItem: (state, action) => {
+      const existing = state.cartItems.find(
+        (item) => item.id === action.payload.id
+      );
+      if (existing) {
+        existing.quantity += 1;
+      } else {
+        state.cartItems.push({ ...action.payload, quantity: 1 });
+      }
+    },
+    removeItem: (state, action) => {
+      state.cartItems = state.cartItems.filter(
+        (item) => item.id !== action.payload
+      );
+    },
+    updateQuantity: (state, action) => {
+      const { id, quantity } = action.payload;
+      const existing = state.cartItems.find((item) => item.id === id);
+      if (existing && quantity > 0) {
+        existing.quantity = quantity;
+      }
+    },
+  },
+});
+
+export const { addItem, removeItem, updateQuantity } = cartSlice.actions;
+export default cartSlice.reducer;
+
+// ========================== components/ProductList.js ==========================
+import React from "react";
+import { useDispatch } from "react-redux";
+import { addItem } from "../features/cart/cartSlice";
+
+const ProductList = () => {
+  const dispatch = useDispatch();
+
+  const products = [
+    { id: 1, name: "Laptop", price: 75000 },
+    { id: 2, name: "Smartphone", price: 25000 },
+    { id: 3, name: "Headphones", price: 4000 },
+  ];
+
+  return (
+    <div style={styles.container}>
+      <h2>🛍️ Products</h2>
+      {products.map((product) => (
+        <div key={product.id} style={styles.card}>
+          <div>
+            <strong>{product.name}</strong> - ₹{product.price}
+          </div>
+          <button
+            onClick={() => dispatch(addItem(product))}
+            style={styles.button}
+          >
+            Add to Cart
+          </button>
+        </div>
+      ))}
+    </
